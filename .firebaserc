@@ -1,5 +1,7 @@
 {
-  "projects": {},
+  "projects": {
+    "default": "dactilo-tics-app"
+  },
   "targets": {},
   "etags": {}
 }

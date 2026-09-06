@@ -30,6 +30,11 @@ Aplicación web interactiva para el aprendizaje y desarrollo de habilidades de m
    - 6.1 [Pausas Ergonómicas](#61-pausas-ergonómicas)
    - 6.2 [Salto Anticipado (Early Exit)](#62-salto-anticipado-early-exit)
    - 6.3 [Variantes de Texto](#63-variantes-de-texto)
+7. [Reportes Semanales (scripts)](#7-reportes-semanales-scripts)
+   - 7.1 [Requisitos](#71-requisitos)
+   - 7.2 [Generación manual](#72-generación-manual)
+   - 7.3 [Automatización (Programador de tareas)](#73-automatización-programador-de-tareas)
+   - 7.4 [Exportación CSV para Power BI](#74-exportación-csv-para-power-bi)
 
 ---
 
@@ -397,6 +402,72 @@ Después de completar una lección 3 o más veces, la app ofrece generar un text
 | Key Drills | 20 pares aleatorios de teclas estudiadas |
 | Word Drills | 14 "palabras" de 3 a 6 caracteres usando el vocabulario técnico |
 | Text Drills | Texto alternativo predefinido (3 variantes por lección) o generado aleatoriamente |
+
+---
+
+## 7. Reportes Semanales (scripts)
+
+Además de la exportación desde el panel docente (sección 2.4), el proyecto incluye scripts de Node que generan informes semanales desde Firestore y los exportan a CSV para Power BI. Es la manera recomendada cuando hay muchos estudiantes o se requiere seguimiento histórico semanal.
+
+> **Seguridad**: los scripts usan `scripts/serviceAccountKey.json` (cuenta de servicio de Firebase) y **no deben subirse al repositorio** — ya está ignorado en `.gitignore` (`scripts/*.json` y `exports/`). Si se rotan las credenciales de Firebase, reemplaza ese archivo por la key vigente.
+
+### 7.1 Requisitos
+
+- Node.js ≥ 18 con acceso a `node_modules` (paquete `firebase-admin` instalado).
+- `scripts/serviceAccountKey.json` con la key de la cuenta de servicio del proyecto `dactilo-tics-app`.
+- Los datos viven en Firestore: `users/{uid}` y `users/{uid}/attempts/{id}`.
+
+### 7.2 Generación manual
+
+```powershell
+# 1) Export CSV (users.csv + attempts.csv) en exports/
+node scripts/export-firestore.mjs
+
+# 2) Informes semanales (semana ISO actual)
+node scripts/generate-weekly-report.mjs
+
+# 2b) O una semana específica
+node scripts/generate-weekly-report.mjs --week 2026-W32
+```
+
+Salida:
+
+| Archivo | Descripción |
+|---------|-------------|
+| `exports/attempts.csv` | Todos los intentos (UTF-8 con BOM, listo para Power BI/Excel) |
+| `exports/users.csv` | Perfiles de usuarios (stats generales) |
+| `exports/reportes/YYYY-WW/dashboard-semanal.md` | Dashboard grupal (intentos, PPM, precisión, minutos, XP, sospechosos) |
+| `exports/reportes/YYYY-WW/informe-<alumno>.md` | Informe individual por estudiante, **editable antes de enviar** |
+
+Los `.md` generados son plantillas: ajústalos (cambiarle el nombre al alumno, editar observaciones, cambiar el título del curso en `REPORT_CONFIG` dentro de `generate-weekly-report.mjs`) y envíalos. Nada se envía automáticamente.
+
+### 7.3 Automatización (Programador de tareas)
+
+Con el script PowerShell que encadena ambos pasos:
+
+```powershell
+pwsh -File scripts/generar-informe-semanal.ps1          # semana actual
+pwsh -File scripts/generar-informe-semanal.ps1 -semana 2026-W27
+```
+
+Para agendarlo (ej. cada lunes 07:00):
+
+1. Abre **Programador de tareas** → Crear tarea básica.
+2. Disparador: Semanal → día lunes, hora 07:00.
+3. Acción: `pwsh.exe` con argumentos `-NoProfile -File "C:\...\mecadactilo\scripts\generar-informe-semanal.ps1"`.
+4. "Iniciar solo si el equipo está conectado" y guarda con la cuenta del profesor.
+
+Los informes quedan en `exports/reportes/YYYY-WW/` listos para revisar y enviar cada semana.
+
+### 7.4 Exportación CSV para Power BI
+
+Los CSV de `exports/` se pueden conectar a Power BI con el conector **Carpeta** → mezcla de `attempts.csv` y `users.csv`:
+
+1. En Power BI: *Obtener datos* → **Carpeta** → apunta a `mecadactilo/exports/`.
+2. Combinar archivos (el conector de ejemplo combina `users.csv` y `attempts.csv` por `userId`).
+3. Modelo sugerido: tablas `users` y `attempts` relacionadas por `userId`; métricas: intentos por semana (vía `date`), PPM promedio, precisión, XP por estudiante.
+
+Si se requiere más histórico, ejecuta el export antes de actualizar el panel (p. ej. con la misma tarea planeada del punto 7.3).
 
 ---
 
