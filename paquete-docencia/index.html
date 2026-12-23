@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OVA - Paquete para la Docencia | Tecnologías y Manejo de la Información</title>
+<style>
+  :root {
+    --unacar: #006b3f;
+    --unacar-light: #008a52;
+    --unacar-dark: #004d2d;
+    --accent: #f5a623;
+    --bg: #f8f9fa;
+    --text: #1a1a2e;
+    --text-light: #6c757d;
+    --card: #ffffff;
+    --border: #dee2e6;
+    --sidebar-width: 280px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; scroll-padding-top: 20px; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    color: var(--text);
+    background: var(--bg);
+    line-height: 1.7;
+    display: flex;
+    min-height: 100vh;
+  }
+  .sidebar {
+    position: fixed; top: 0; left: 0;
+    width: var(--sidebar-width); height: 100vh;
+    background: var(--unacar-dark);
+    color: #fff;
+    overflow-y: auto;
+    z-index: 1000;
+    padding: 1rem 0;
+  }
+  .sidebar-header {
+    padding: 1.2rem 1.2rem 0.8rem;
+    border-bottom: 1px solid rgba(255,255,255,0.15);
+    text-align: center;
+  }
+  .sidebar-header h2 { font-size: 1rem; font-weight: 600; }
+  .sidebar-header small { font-size: 0.75rem; opacity: 0.8; display: block; margin-top: 0.25rem; }
+  .sidebar nav { padding: 0.5rem 0; }
+  .sidebar nav a {
+    display: block; padding: 0.6rem 1.2rem;
+    color: rgba(255,255,255,0.85);
+    text-decoration: none; font-size: 0.85rem;
+    border-left: 3px solid transparent;
+    transition: all 0.2s;
+  }
+  .sidebar nav a:hover, .sidebar nav a.active {
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    border-left-color: var(--accent);
+  }
+  .sidebar nav .sub { padding-left: 2rem; font-size: 0.8rem; }
+  .main {
+    margin-left: var(--sidebar-width);
+    flex: 1;
+    padding: 2rem 3rem 4rem;
+    max-width: 1100px;
+  }
+  .section {
+    background: var(--card);
+    border-radius: 8px;
+    padding: 2rem;
+    margin-bottom: 2rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    border: 1px solid var(--border);
+  }
+  .section-header {
+    display: flex; align-items: center; gap: 0.75rem;
+    cursor: pointer; user-select: none;
+    padding: 0.5rem 0;
+  }
+  .section-header h2 { font-size: 1.4rem; color: var(--unacar); flex: 1; }
+  .section-header .toggle { font-size: 1.2rem; color: var(--unacar); transition: transform 0.3s; }
+  .section-header.collapsed .toggle { transform: rotate(-90deg); }
+  .section-content { margin-top: 1rem; }
+  .section-header.collapsed + .section-content { display: none; }
+  .cover {
+    text-align: center; padding: 4rem 2rem;
+    background: linear-gradient(135deg, var(--unacar-dark), var(--unacar));
+    color: #fff; border-radius: 8px; margin-bottom: 2rem;
+  }
+  .cover h1 { font-size: 2.2rem; margin-bottom: 0.5rem; }
+  .cover h2 { font-size: 1.3rem; font-weight: 400; opacity: 0.9; }
+  .cover .meta { margin-top: 2rem; font-size: 0.95rem; opacity: 0.85; line-height: 1.8; }
+  .cover .seal { font-size: 3rem; margin-bottom: 1rem; }
+  .letter { font-style: italic; line-height: 1.8; color: #444; }
+  .letter p { margin-bottom: 1rem; }
+  .letter .signature { margin-top: 2rem; font-style: normal; }
+  table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
+  th, td { border: 1px solid var(--border); padding: 0.6rem 0.8rem; text-align: left; vertical-align: top; }
+  th { background: var(--unacar); color: #fff; font-weight: 600; }
+  tr:nth-child(even) { background: #f8f9fa; }
+  h3 { color: var(--unacar); margin: 1.5rem 0 0.8rem; font-size: 1.15rem; }
+  h4 { color: var(--unacar-dark); margin: 1rem 0 0.5rem; font-size: 1rem; }
+  p { margin-bottom: 0.8rem; }
+  ul, ol { margin: 0.5rem 0 1rem 1.5rem; }
+  li { margin-bottom: 0.3rem; }
+  .badge {
+    display: inline-block; background: var(--unacar); color: #fff;
+    padding: 0.2rem 0.6rem; border-radius: 4px; font-size: 0.75rem;
+    font-weight: 600; margin-right: 0.3rem;
+  }
+  .badge.accent { background: var(--accent); color: #1a1a2e; }
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; margin: 1rem 0; }
+  .card-item {
+    border: 1px solid var(--border); border-radius: 6px; padding: 1rem;
+    background: #f8f9fa;
+  }
+  .card-item h4 { margin-top: 0; }
+  .instrument-table th { background: var(--unacar-dark); }
+  .print-btn {
+    position: fixed; bottom: 2rem; right: 2rem;
+    background: var(--unacar); color: #fff; border: none;
+    padding: 0.8rem 1.2rem; border-radius: 8px; cursor: pointer;
+    font-size: 0.9rem; box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    z-index: 999; transition: background 0.2s;
+  }
+  .print-btn:hover { background: var(--unacar-light); }
+  .toc { background: #f0f7f3; border: 1px solid var(--unacar); border-radius: 6px; padding: 1.5rem; margin: 1rem 0; }
+  .toc h3 { margin-top: 0; }
+  .toc ol { margin-bottom: 0; }
+  .toc a { color: var(--unacar); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  .annex-box { background: #fff8e6; border: 1px solid var(--accent); border-radius: 6px; padding: 1.5rem; margin: 1rem 0; }
+  hr { border: none; border-top: 2px solid var(--border); margin: 2rem 0; }
+  @media print {
+    .sidebar, .print-btn { display: none; }
+    .main { margin-left: 0; padding: 1rem; }
+    .section { break-inside: avoid; box-shadow: none; }
+    .cover { background: var(--unacar-dark) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    th { background: var(--unacar) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  @media (max-width: 768px) {
+    .sidebar { width: 100%; height: auto; position: relative; }
+    .main { margin-left: 0; padding: 1rem; }
+    .cover h1 { font-size: 1.6rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <h2>Paquete para la Docencia</h2>
+    <small>ESDEPED Indicador 1.2.3</small>
+  </div>
+  <nav>
+    <a href="#portada">Portada</a>
+    <a href="#presentacion">Carta de Presentación</a>
+    <a href="#componente1">1. Programa Sintético</a>
+    <a href="#componente2">2. Carta Descriptiva</a>
+    <a href="#componente3">3. Secuencias Didácticas</a>
+    <a href="#componente4">4. Instrumentos de Evaluación</a>
+    <a href="#componente5">5. Cuaderno de Trabajo</a>
+    <a href="#componente6">6. Antología Comentada</a>
+    <a href="#componente7">7. Manual de Prácticas</a>
+    <a href="#anexo">Anexo: Indicador 1.2.4</a>
+    <a href="#integridad">Integridad SHA-256</a>
+  </nav>
+</aside>
+
+<!-- MAIN -->
+<div class="main">
+
+<!-- ==================== PORTADA ==================== -->
+<section id="portada" class="cover">
+  <div class="seal">&#x1F393;</div>
+  <h1>Paquete para la Docencia</h1>
+  <h2>Tecnologías y Manejo de la Información</h2>
+  <p style="margin-top:1rem; opacity:0.9; font-size:1.1rem;">
+    Clave: 104TMI1I &mdash; Licenciatura en Biología Marina
+  </p>
+  <div class="meta">
+    <strong>Universidad Autónoma del Carmen</strong><br>
+    Facultad de Ciencias Naturales<br>
+    DES: Dependencia Académica de Ciencias Naturales y Tecnología<br><br>
+    <strong>Elaboró:</strong> Dr. Rolando Gelabert Fernández<br>
+    2026
+  </div>
+</section>
+
+<!-- ==================== CARTA DE PRESENTACIÓN ==================== -->
+<section id="presentacion" class="section">
+  <div class="section-header" onclick="this.classList.toggle('collapsed')">
+    <span class="toggle">&#x25BC;</span>
+    <h2>Carta de Presentación Institucional</h2>
+  </div>
+  <div class="section-content">
+    <div class="letter">
+      <p><strong>UNIVERSIDAD AUTÓNOMA DEL CARMEN</strong><br>
+      Facultad de Ciencias Naturales<br>
+      Licenciatura en Biología Marina</p>
+
+      <p>Ciudad del Carmen, Campeche, México &mdash; 2026</p>
+
+      <p>Presento a la comunidad académica el <strong>Paquete para la Docencia</strong> correspondiente a la asignatura <em>Tecnologías y Manejo de la Información</em> (clave 104TMI1I), elaborado como parte del producto académico integrador del programa de la Licenciatura en Biología Marina, en atención al <strong>Indicador 1.2.3</strong> del Comité de Pares Académicos del Programa Educativo de Biología Marina (ESDEPED).</p>
+
+      <p>Este paquete constituye el conjunto articulado de instrumentos de planeación, intervención y evaluación docente que fundamentan y guían el proceso de enseñanza-aprendizaje de la asignatura. Está integrado por los siguientes siete componentes:</p>
+
+      <ol>
+        <li><strong>Programa Sintético</strong> &mdash; Identificación, competencias, contenidos y criterios de evaluación.</li>
+        <li><strong>Carta Descriptiva</strong> &mdash; Secuenciación por unidades, calendarización y actividades.</li>
+        <li><strong>Secuencias Didácticas</strong> &mdash; Tres secuencias que desarrollan la situación problema del curso.</li>
+        <li><strong>Instrumentos de Evaluación</strong> &mdash; Rúbrica, lista de cotejo, examen escrito, guía de observación y reporte de práctica.</li>
+        <li><strong>Cuaderno de Trabajo</strong> &mdash; Doce ejercicios progresivos con clave de respuestas.</li>
+        <li><strong>Antología Comentada</strong> &mdash; Cinco lecturas fundamentales con comentario crítico disciplinar.</li>
+        <li><strong>Manual de Prácticas</strong> &mdash; Seis prácticas de laboratorio con marco teórico y procedimientos.</li>
+      </ol>
+
+      <p>El presente material se alinea con el modelo educativo institucional de la UNACAR y atiende las competencias genéricas, interdisciplinarias y específicas definidas para el perfil de egreso del biólogo marino, integrando el uso de las Tecnologías de la Información, Comunicación y Conocimiento (TICC) como eje transversal.</p>
+
+      <div class="signature">
+        <p>Atentamente,</p>
+        <p style="margin-top:1.5rem;"><strong>Dr. Rolando Gelabert Fernández</strong><br>
+        Docente de la asignatura<br>
+        Facultad de Ciencias Naturales<br>
+        Universidad Autónoma del Carmen</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== COMPONENTE 1: PROGRAMA SINTÉTICO ==================== -->
+<section id="componente1" class="section">
+  <div class="section-header" onclick="this.classList.toggle('collapsed')">
+    <span class="toggle">&#x25BC;</span>
+    <h2>1. Programa Sintético</h2>
+  </div>
+  <div class="section-content">
+    <h3>Identificación del Programa</h3>
+    <table>
+      <tr><th>Curso</th><td>Tecnologías y Manejo de la Información</td><th>Clave</th><td>104TMI1I</td></tr>
+      <tr><th>Programa Educativo</th><td>Licenciatura en Biología Marina</td><th>Modalidad</th><td>Semipresencial</td></tr>
+      <tr><th>Tipo</th><td>Teórico-Práctico</td><th>Nivel ISCED</th><td>Licenciatura</td></tr>
+      <tr><th>Horas Teoría</th><td>16</td><th>Horas Práctica</th><td>48</td></tr>
+      <tr><th>Total Horas</th><td>64</td><th>Créditos</th><td>4</td></tr>
+      <tr><th>Elaborado por</th><td colspan="3">Academia de Ciencias Básicas</td></tr>
+    </table>
+
+    <h3>Perfil del Profesor</h3>
+    <table>
+      <tr><th>Escolaridad</th><td>Licenciatura en Informática, Ingeniería en Computación o Sistemas Computacionales</td></tr>
+      <tr><th>Experiencia Profesional</th><td>Área: Tecnologías de Información &mdash; 1 año</td></tr>
+      <tr><th>Experiencia Docente</th><td>Nivel: Licenciatura &mdash; 1 año</td></tr>
+    </table>
+
+    <h3>Propósito del Curso</h3>
+    <p>Desarrollar en el estudiante de la Licenciatura en Biología Marina las competencias necesarias para utilizar de manera crítica, ética y efectiva las Tecnologías de la Información, Comunicación y Conocimiento (TICC) como herramientas para la gestión académica y la investigación científica, a través de un enfoque teórico-práctico y semipresencial.</p>
+
+    <h3>Competencias</h3>
+    <table>
+      <tr><th>Genéricas</th><td>Capacidad de análisis y síntesis; habilidades en TICC; comunicación oral y escrita; trabajo en equipo.</td></tr>
+      <tr><th>Interdisciplinarias</th><td>Aplicación de conocimientos tecnológicos interdisciplinarios; solución de problemas con herramientas digitales.</td></tr>
+      <tr><th>Específicas</th><td>Manejo de software especializado; búsqueda y evaluación de información científica; elaboración de documentos académicos profesionales.</td></tr>
+    </table>
+
+    <h3>Contenidos por Unidades</h3>
+    <table>
+      <tr><th>#</th><th>Unidad</th><th>Horas</th></tr>
+      <tr><td>1</td><td>Aula Virtual de Aprendizaje UNACAR-TA</td><td>12</td></tr>
+      <tr><td>2</td><td>¿Qué son las Tecnologías de Información, Comunicación y Colaboración (TICC)?</td><td>10</td></tr>
+      <tr><td>3</td><td>Herramientas de Productividad</td><td>16</td></tr>
+      <tr><td>4</td><td>Búsqueda, Análisis y Evaluación de la Información</td><td>14</td></tr>
+      <tr><td>5</td><td>Trabajo Colaborativo basado en TICC y Publicadores de Información</td><td>12</td></tr>
+    </table>
+
+    <h3>Evaluación del Curso</h3>
+    <table>
+      <tr><th>Aspecto</th><th>Porcentaje</th></tr>
+      <tr><td>Actividades y ejercicios en plataforma</td><td>20%</td></tr>
+      <tr><td>Examen escrito</td><td>30%</td></tr>
+      <tr><td>Proyecto integrador (presentación multimedia)</td><td>30%</td></tr>
+      <tr><td>Participación y trabajo colaborativo</td><td>20%</td></tr>
+      <tr><th>Total</th><th>100%</th></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ==================== COMPONENTE 2: CARTA DESCRIPTIVA ==================== -->
+<section id="componente2" class="section">
+  <div class="section-header" onclick="this.classList.toggle('collapsed')">
+    <span class="toggle">&#x25BC;</span>
+    <h2>2. Carta Descriptiva</h2>
+  </div>
+  <div class="section-content">
+    <h3>Descripción por Unidades</h3>
+    <table>
+      <tr><th>Unidad</th><th>Horas</th><th>Competencia</th></tr>
+      <tr>
+        <td><strong>1.</strong> Aula Virtual UNACAR-TA</td><td>12</td>
+        <td>Utilizar el aula virtual UNACAR-TA como plataforma de gestión del aprendizaje para acceder a recursos educativos y comunicarse en entornos virtuales.</td>
+      </tr>
+      <tr>
+        <td><strong>2.</strong> ¿Qué son las TICC?</td><td>10</td>
+        <td>Comprender los conceptos fundamentales de las TICC y su impacto en el ámbito académico y profesional.</td>
+      </tr>
+      <tr>
+        <td><strong>3.</strong> Herramientas de Productividad</td><td>16</td>
+        <td>Aplicar herramientas de productividad (procesador de textos, hoja de cálculo y presentaciones) para la elaboración de documentos académicos y científicos.</td>
+      </tr>
+      <tr>
+        <td><strong>4.</strong> Búsqueda, Análisis y Evaluación de la Información</td><td>14</td>
+        <td>Desarrollar habilidades para buscar, analizar y evaluar información científica utilizando bases de datos académicas y criterios de calidad.</td>
+      </tr>
+      <tr>
+        <td><strong>5.</strong> Trabajo Colaborativo basado en TICC</td><td>12</td>
+        <td>Utilizar herramientas colaborativas basadas en TICC para el desarrollo de proyectos académicos en equipo de manera virtual.</td>
+      </tr>
+    </table>
+
+    <h3>Calendarización (16 semanas)</h3>
+    <table>
+      <tr><th>Semana</th><th>Unidad</th><th>Contenido</th><th>Actividades</th></tr>
+      <tr><td>1</td><td>1</td><td>Introducción al aula virtual UNACAR-TA</td><td>Exploración guiada de la plataforma</td></tr>
+      <tr><td>2</td><td>1</td><td>Herramientas y recursos del aula virtual</td><td>Configuración de perfil, foros</td></tr>
+      <tr><td>3</td><td>2</td><td>Conceptos TICC y sociedad del conocimiento</td><td>Investigación documental, mapa conceptual</td></tr>
+      <tr><td>4</td><td>2</td><td>Ética informacional y alfabetización digital</td><td>Foro de discusión, análisis de casos</td></tr>
+      <tr><td>5</td><td>3</td><td>Procesador de textos: formato académico</td><td>Ejercicios de formato APA</td></tr>
+      <tr><td>6</td><td>3</td><td>Procesador de textos avanzado</td><td>Tablas, imágenes, estilos</td></tr>
+      <tr><td>7</td><td>3</td><td>Hoja de cálculo: fórmulas y funciones</td><td>Ejercicios en Excel</td></tr>
+      <tr><td>8</td><td>3</td><td>Presentaciones electrónicas</td><td>Diseño de presentaciones profesionales</td></tr>
+      <tr><td>9</td><td>4</td><td>Estrategias de búsqueda en Internet</td><td>Búsquedas en bases de datos académicas</td></tr>
+      <tr><td>10</td><td>4</td><td>Evaluación de fuentes de información</td><td>Aplicación del criterio CRAAP</td></tr>
+      <tr><td>11</td><td>4</td><td>Gestión de referencias bibliográficas</td><td>Zotero/Mendeley, citas APA</td></tr>
+      <tr><td>12</td><td>5</td><td>Google Drive y documentos compartidos</td><td>Edición colaborativa en tiempo real</td></tr>
+      <tr><td>13</td><td>5</td><td>Gestión de proyectos colaborativos</td><td>Trello/Notion, método Kanban</td></tr>
+      <tr><td>14</td><td>5</td><td>Videoconferencia y comunicación virtual</td><td>Sesiones sincrónicas</td></tr>
+      <tr><td>15</td><td>1-5</td><td>Proyecto integrador</td><td>Desarrollo del informe colaborativo</td></tr>
+      <tr><td>16</td><td>1-5</td><td>Cierre y presentación de resultados</td><td>Exposición grupal y retroalimentación</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ==================== COMPONENTE 3: SECUENCIAS DIDÁCTICAS ==================== -->
+<section id="componente3" class="section">
+  <div class="section-header" onclick="this.classList.toggle('collapsed')">
+    <span class="toggle">&#x25BC;</span>
+    <h2>3. Secuencias Didácticas</h2>
+  </div>
+  <div class="section-content">
+    <p>Tres secuencias didácticas articuladas que desarrollan progresivamente la <strong>situación problema</strong> del curso: el estudiante desconoce las funcionalidades básicas de un AVA para gestionar su proceso educativo y el uso de TICC para organizar información académica.</p>
+
+    <h3>Secuencia 1/3: Aula Virtual y TICC</h3>
+    <table>
+      <tr><th>Aspecto</th><th>Detalle</th></tr>
+      <tr><td>Horas</td><td>4 teoría + 12 práctica = 16 h</td></tr>
+      <tr><td>Valor</td><td>30% (15% U1 + 15% U2)</td></tr>
+      <tr><td>Contenido</td><td>Unidad 1 (Aula Virtual) + Unidad 2 (TICC)</td></tr>
+      <tr><td>Actividades</td><td>Exploración guiada del AVA UNACAR, foros, almacenamiento en nube, mapa conceptual, búsqueda en bases de datos académicas</td></tr>
+      <tr><td>Evidencias</td><td>Reporte de exploración del AVA, fichas de trabajo con citas bibliográficas</td></tr>
+      <tr><td>Instrumentos</td><td>Rúbrica, lista de cotejo, portafolio digital</td></tr>
+    </table>
+
+    <h3>Secuencia 2/3: Herramientas de Productividad e Información</h3>
+    <table>
+      <tr><th>Aspecto</th><th>Detalle</th></tr>
+      <tr><td>Horas</td><td>4 teoría + 12 práctica = 16 h</td></tr>
+      <tr><td>Valor</td><td>35%</td></tr>
+      <tr><td>Contenido</td><td>Unidad 3 (Herramientas de Productividad) + Unidad 4 (Búsqueda y Evaluación)</td></tr>
+      <tr><td>Actividades</td><td>Ejercicios de formato académico, tablas dinámicas, búsqueda especializada en SciELO/Redalyc/Google Académico</td></tr>
+      <tr><td>Evidencias</td><td>Documentos académicos, presentaciones, fichas de trabajo</td></tr>
+      <tr><td>Instrumentos</td><td>Rúbrica, lista de cotejo, ejercicios prácticos</td></tr>
+    </table>
+
+    <h3>Secuencia 3/3: Trabajo Colaborativo TICC</h3>
+    <table>
+      <tr><th>Aspecto</th><th>Detalle</th></tr>
+      <tr><td>Horas</td><td>4 teoría + 8 práctica = 12 h</td></tr>
+      <tr><td>Valor</td><td>35%</td></tr>
+      <tr><td>Contenido</td><td>Unidad 5 (Trabajo Colaborativo)</td></tr>
+      <tr><td>Actividades</td><td>Google Workspace, Drive, Docs, Sheets colaborativos, Trello/Notion, videoconferencia</td></tr>
+      <tr><td>Evidencias</td><td>Proyecto colaborativo, coevaluación entre pares, presentación grupal</td></tr>
+      <tr><td>Instrumentos</td><td>Rúbrica, guía de observación, coevaluación</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ==================== COMPONENTE 4: INSTRUMENTOS DE EVALUACIÓN ==================== -->
+<section id="componente4" class="section">
+  <div class="section-header" onclick="this.classList.toggle('collapsed')">
+    <span class="toggle">&#x25BC;</span>
+    <h2>4. Instrumentos de Evaluación</h2>
+  </div>
+  <div class="section-content">
+    <p>Curso: Tecnologías y Manejo de la Información (Clave: 104TMI1I) &mdash; Licenciatura en Biología Marina</p>
+
+    <h3>Instrumento 1: Rúbrica de Evaluación</h3>
+    <p><strong>Proyecto Integrador:</strong> Presentación multimedia sobre TICC en Biología Marina (100 pts)</p>
+    <table>
+      <tr><th>Criterio</th><th>Excelente (25)</th><th>Bueno (20)</th><th>Suficiente (15)</th><th>Insuficiente (10)</th></tr>
+      <tr><td>Contenido temático</td><td>Cubre todos los temas con profundidad y precisión científica</td><td>Cubre la mayoría con precisión</td><td>Cubre temas básicos con imprecisiones</td><td>Incompleto o errores significativos</td></tr>
+      <tr><td>Uso de TICC</td><td>Integra múltiples herramientas digitales creativa y efectivamente</td><td>Usa herramientas adecuadamente</td><td>Uso limitado</td><td>No usa o usa incorrectamente</td></tr>
+      <tr><td>Organización visual</td><td>Diseño profesional, coherente y atractivo</td><td>Claro y organizado</td><td>Funcional con problemas</td><td>Desorganizado o confuso</td></tr>
+      <tr><td>Trabajo colaborativo</td><td>Participación equitativa, excelente comunicación</td><td>Buena participación</td><td>Participación desigual</td><td>Mínima o nula colaboración</td></tr>
+    </table>
+
+    <h3>Instrumento 2: Lista de Cotejo</h3>
+    <p><strong>Actividad:</strong> Uso del Aula Virtual UNACAR-TA (10 indicadores)</p>
+    <table>
+      <tr><th>No.</th><th>Indicador</th></tr>
+      <tr><td>1</td><td>Se registró correctamente en el Aula Virtual UNACAR-TA</td></tr>
+      <tr><td>2</td><td>Accedió a los materiales del curso sin dificultad</td></tr>
+      <tr><td>3</td><td>Envió al menos una tarea a través de la plataforma</td></tr>
+      <tr><td>4</td><td>Participó en algún foro de discusión</td></tr>
+      <tr><td>5</td><td>Revisó sus calificaciones en el módulo correspondiente</td></tr>
+      <tr><td>6</td><td>Descargó y organizó los materiales de trabajo</td></tr>
+      <tr><td>7</td><td>Utilizó el correo interno de la plataforma para comunicarse</td></tr>
+      <tr><td>8</td><td>Consultó la biblioteca digital UNACAR</td></tr>
+      <tr><td>9</td><td>Adjuntó archivos en el formato solicitado</td></tr>
+      <tr><td>10</td><td>Cumplió con las fechas de entrega establecidas</td></tr>
+    </table>
+
+    <h3>Instrumento 3: Examen Escrito</h3>
+    <p><strong>Estructura:</strong> 100 pts | 4 secciones</p>
+    <ul>
+      <li><strong>Sección I:</strong> Opción múltiple (30 pts &mdash; 9 preguntas sobre TICC, AVA, buscadores académicos, herramientas de productividad, licencias Creative Commons)</li>
+      <li><strong>Sección II:</strong> Falso o Verdadero (20 pts &mdash; 10 enunciados con justificación)</li>
+      <li><strong>Sección III:</strong> Relación de columnas (20 pts &mdash; 10 conceptos con definiciones)</li>
+      <li><strong>Sección IV:</strong> Desarrollo (30 pts &mdash; 3 preguntas de análisis y aplicación)</li>
+    </ul>
+    <p>Incluye clave de respuestas detallada para todas las secciones.</p>
+
+    <h3>Instrumento 4: Guía de Observación</h3>
+    <p><strong>Exposición oral:</strong> 10 aspectos evaluados (Deficiente 1 &mdash; Excelente 4)</p>
+    <div class="card-grid">
+      <div class="card-item">Dominio del tema</div>
+      <div class="card-item">Vocabulario técnico</div>
+      <div class="card-item">Organización de la exposición</div>
+      <div class="card-item">Calidad de recursos visuales</div>
+      <div class="card-item">Habilidad para responder preguntas</div>
+      <div class="card-item">Manejo del tiempo</div>
+      <div class="card-item">Lenguaje corporal</div>
+      <div class="card-item">Integración de herramientas TICC</div>
+      <div class="card-item">Trabajo en equipo</div>
+      <div class="card-item">Creatividad e innovación</div>
+    </div>
+
+    <h3>Instrumento 5: Reporte de Práctica</h3>
+    <p>Plantilla estructurada para reporte de laboratorio con: título, objetivo, marco teórico, materiales, procedimiento, resultados, conclusiones y referencias APA. Incluye rúbrica de evaluación (15 pts: 5 aspectos × 3 niveles).</p>
+  </div>
+</section>
+
+<!-- ==================== COMPONENTE 5: CUADERNO DE TRABAJO ==================== -->
+<section id="componente5" class="section">
+  <div class="section-header" onclick="this.classList.toggle('collapsed')">
+    <span class="toggle">&#x25BC;</span>
+    <h2>5. Cuaderno de Trabajo</h2>
+  </div>
+  <div class="section-content">
+    <p>12 ejercicios progresivos alineados con las 5 unidades del curso, diseñados para el desarrollo de competencias digitales desde nivel básico hasta avanzado.</p>
+
+    <h3>Unidad 1: Aula Virtual UNACAR-TA</h3>
+    <table>
+      <tr><th>Ej.</th><th>Nombre</th><th>Objetivo</th></tr>
+      <tr><td>1</td><td>Exploración del Entorno Virtual de Aprendizaje</td><td>Identificar elementos del AVA UNACAR-TA y navegar entre secciones</td></tr>
+      <tr><td>2</td><td>Configuración de Perfil y Notificaciones</td><td>Configurar perfil de usuario y preferencias de notificación</td></tr>
+    </table>
+
+    <h3>Unidad 2: TICC</h3>
+    <table>
+      <tr><th>Ej.</th><th>Nombre</th><th>Objetivo</th></tr>
+      <tr><td>3</td><td>Conceptos Fundamentales de TICC</td><td>Identificar conceptos clave de TICC y su aplicación académica</td></tr>
+      <tr><td>4</td><td>Alfabetización Digital y Ética Informacional</td><td>Analizar aspectos éticos y legales en el uso de la información digital</td></tr>
+    </table>
+
+    <h3>Unidad 3: Herramientas de Productividad</h3>
+    <table>
+      <tr><th>Ej.</th><th>Nombre</th><th>Objetivo</th></tr>
+      <tr><td>5</td><td>Procesador de Textos: Formato y Estilos Avanzados</td><td>Aplicar formato académico profesional (normas APA, TDC automática, estilos)</td></tr>
+      <tr><td>6</td><td>Hoja de Cálculo: Fórmulas, Funciones y Gráficos</td><td>Utilizar Excel para análisis estadístico y visualización de datos</td></tr>
+      <tr><td>7</td><td>Presentaciones Efectivas con Apoyo Digital</td><td>Diseñar presentaciones multimedia profesionales (regla 1-6-6)</td></tr>
+    </table>
+
+    <h3>Unidad 4: Búsqueda y Evaluación de Información</h3>
+    <table>
+      <tr><th>Ej.</th><th>Nombre</th><th>Objetivo</th></tr>
+      <tr><td>8</td><td>Estrategias de Búsqueda en Bases de Datos Académicas</td><td>Aplicar operadores booleanos y filtros en SciELO, Redalyc, Google Académico</td></tr>
+      <tr><td>9</td><td>Evaluación Crítica de Fuentes de Información</td><td>Aplicar criterio CRAAP (Currency, Relevance, Authority, Accuracy, Purpose)</td></tr>
+    </table>
+
+    <h3>Unidad 5: Trabajo Colaborativo</h3>
+    <table>
+      <tr><th>Ej.</th><th>Nombre</th><th>Objetivo</th></tr>
+      <tr><td>10</td><td>Google Drive y Documentos Compartidos</td><td>Utilizar almacenamiento en la nube y edición colaborativa en tiempo real</td></tr>
+      <tr><td>11</td><td>Gestión de Proyectos Colaborativos</td><td>Aplicar método Kanban con Trello/Notion para gestión de proyectos</td></tr>
+      <tr><td>12</td><td>Proyecto Integrador</td><td>Desarrollar informe de investigación colaborativo integrando todas las competencias</td></tr>
+    </table>
+
+    <div class="annex-box">
+      <strong>Incluye:</strong> Clave de respuestas completa para todos los ejercicios con explicaciones detalladas.
+    </div>
+  </div>
+</section>
+
+<!-- ==================== COMPONENTE 6: ANTOLOGÍA COMENTADA ==================== -->
+<section id="componente6" class="section">
+  <div class="section-header" onclick="this.classList.toggle('collapsed')">
+    <span class="toggle">&#x25BC;</span>
+    <h2>6. Antología Comentada</h2>
+  </div>
+  <div class="section-content">
+    <p>Cinco lecturas fundamentales sobre TICC en educación superior, cada una con comentario crítico orientado a la formación del biólogo marino.</p>
+
+    <div class="toc">
+      <h3>Contenido</h3>
+      <ol>
+        <li><a href="#lectura1">Cabero Almenara (2014) &mdash; Modelo TPACK</a></li>
+        <li><a href="#lectura2">Area Moreira (2012) &mdash; Alfabetización Digital</a></li>
+        <li><a href="#lectura3">Codina (2018) &mdash; Búsqueda y Gestión de Información</a></li>
+        <li><a href="#lectura4">Guitert &amp; Pérez-Mateo (2013) &mdash; Trabajo Colaborativo en Red</a></li>
+        <li><a href="#lectura5">Area &amp; Adell (2009) &mdash; eLearning</a></li>
+      </ol>
+    </div>
+
+    <div id="lectura1">
+      <h3>Lectura 1: La formación del profesorado en TIC: Modelo TPACK</h3>
+      <p><strong>Referencia:</strong> Cabero Almenara, J. (Coord.) (2014). <em>La formación del profesorado en TIC: modelo TPACK.</em> Sevilla: Universidad de Sevilla.</p>
+      <p><strong>Resumen:</strong> Examina el impacto de las TIC en la educación superior, destacando las competencias digitales docentes y el modelo TPACK (Conocimiento Tecnológico, Pedagógico y de Contenido). Analiza barreras como la brecha digital y la resistencia al cambio.</p>
+      <div class="annex-box">
+        <strong>Comentario crítico para Biología Marina:</strong> El modelo TPACK adquiere una dimensión particular cuando el contenido disciplinar incluye software especializado como R para estadística ecológica, QGIS para análisis espacial, y plataformas como OBIS para datos de biodiversidad oceánica.
+      </div>
+    </div>
+    <hr>
+
+    <div id="lectura2">
+      <h3>Lectura 2: Alfabetización digital</h3>
+      <p><strong>Referencia:</strong> Area Moreira, M. (2012). Alfabetización digital y competencias informacionales. En <em>Alfabetización digital y competencias informacionales.</em> Madrid: Fundación Telefónica.</p>
+      <p><strong>Resumen:</strong> Define la alfabetización digital como la capacidad de localizar, evaluar, utilizar y comunicar información en entornos digitales. Propone un marco de competencias informacionales para el siglo XXI.</p>
+      <div class="annex-box">
+        <strong>Comentario crítico para Biología Marina:</strong> La alfabetización digital es condición necesaria para que el biólogo marino pueda acceder a repositorios de datos oceanográficos (NOAA, CONABIO), interpretar imágenes satelitales y gestionar información de monitoreo ambiental.
+      </div>
+    </div>
+    <hr>
+
+    <div id="lectura3">
+      <h3>Lectura 3: Búsqueda y gestión de información</h3>
+      <p><strong>Referencia:</strong> Codina, L. (2018). Búsqueda y gestión de información en entornos digitales. En <em>Documentación digital.</em> Barcelona: UPF.</p>
+      <p><strong>Resumen:</strong> Aborda las estrategias avanzadas de búsqueda académica, uso de operadores booleanos, criterios de evaluación de fuentes (CRAAP), y herramientas de gestión bibliográfica (Zotero, Mendeley).</p>
+      <div class="annex-box">
+        <strong>Comentario crítico para Biología Marina:</strong> Competencia crítica para el biólogo marino, quien debe manejar bases de datos especializadas como ASFA (Aquatic Sciences and Fisheries Abstracts), PubMed y Google Académico, aplicando criterios CRAAP para evaluar la calidad de las fuentes.
+      </div>
+    </div>
+    <hr>
+
+    <div id="lectura4">
+      <h3>Lectura 4: Trabajo colaborativo en red</h3>
+      <p><strong>Referencia:</strong> Guitert, M. &amp; Pérez-Mateo, M. (2013). El trabajo colaborativo en red. En <em>La universidad en la nube.</em> Barcelona: UOC.</p>
+      <p><strong>Resumen:</strong> Explora las dimensiones del trabajo colaborativo mediado por TIC: coordinación, comunicación, gestión del tiempo y construcción conjunta del conocimiento mediante herramientas digitales.</p>
+      <div class="annex-box">
+        <strong>Comentario crítico para Biología Marina:</strong> La investigación en ciencias marinas es inherentemente colaborativa e interdisciplinaria. El trabajo colaborativo en red prepara al estudiante para participar en proyectos globales como el Censo de la Vida Marina.
+      </div>
+    </div>
+    <hr>
+
+    <div id="lectura5">
+      <h3>Lectura 5: eLearning: Enseñar y aprender en espacios virtuales</h3>
+      <p><strong>Referencia:</strong> Area, M. &amp; Adell, J. (2009). eLearning: Enseñar y aprender en espacios virtuales. En <em>Tecnología Educativa.</em> Málaga: Aljibe.</p>
+      <p><strong>Resumen:</strong> Analiza los fundamentos pedagógicos del eLearning, los modelos de enseñanza virtual (b-learning, m-learning), y el diseño de materiales didácticos digitales.</p>
+      <div class="annex-box">
+        <strong>Comentario crítico para Biología Marina:</strong> La modalidad semipresencial resulta particularmente pertinente para Biología Marina, donde las salidas de campo y el trabajo de laboratorio requieren flexibilidad en los tiempos de formación teórica.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== COMPONENTE 7: MANUAL DE PRÁCTICAS ==================== -->
+<section id="componente7" class="section">
+  <div class="section-header" onclick="this.classList.toggle('collapsed')">
+    <span class="toggle">&#x25BC;</span>
+    <h2>7. Manual de Prácticas</h2>
+  </div>
+  <div class="section-content">
+    <p>Seis prácticas de laboratorio diseñadas para el desarrollo progresivo de competencias TICC en Biología Marina.</p>
+
+    <div class="card-grid">
+      <div class="card-item">
+        <span class="badge">Práctica 1</span>
+        <h4>Navegación y uso del Aula Virtual UNACAR-TA</h4>
+        <p>Conocer la estructura del AVA, acceder a módulos, descargar materiales, enviar tareas y participar en foros.</p>
+        <p><em>Duración: 2 sesiones</em></p>
+      </div>
+      <div class="card-item">
+        <span class="badge">Práctica 2</span>
+        <h4>Identificación y aplicación de TICC</h4>
+        <p>Investigar, clasificar y presentar herramientas TICC aplicadas a la investigación en Biología Marina.</p>
+        <p><em>Duración: 2 sesiones</em></p>
+      </div>
+      <div class="card-item">
+        <span class="badge">Práctica 3</span>
+        <h4>Elaboración de documentos académicos</h4>
+        <p>Aplicar formato profesional (estilos, TDC, normas APA, tablas, imágenes, referencias cruzadas) en procesador de textos.</p>
+        <p><em>Duración: 3 sesiones</em></p>
+      </div>
+      <div class="card-item">
+        <span class="badge">Práctica 4</span>
+        <h4>Creación de presentaciones multimedia</h4>
+        <p>Diseñar presentaciones efectivas con criterios profesionales: regla 1-6-6, diseño visual coherente, integración multimedia.</p>
+        <p><em>Duración: 2 sesiones</em></p>
+      </div>
+      <div class="card-item">
+        <span class="badge">Práctica 5</span>
+        <h4>Búsqueda y evaluación de información científica</h4>
+        <p>Aplicar estrategias de búsqueda avanzada en bases de datos académicas y evaluar fuentes con criterio CRAAP.</p>
+        <p><em>Duración: 2 sesiones</em></p>
+      </div>
+      <div class="card-item">
+        <span class="badge">Práctica 6</span>
+        <h4>Trabajo colaborativo con herramientas TICC en la nube</h4>
+        <p>Desarrollar un proyecto colaborativo utilizando Google Workspace, Trello/Notion, videoconferencia y edición en tiempo real.</p>
+        <p><em>Duración: 3 sesiones</em></p>
+      </div>
+    </div>
+
+    <h3>Normas de Seguridad para el Laboratorio de Cómputo</h3>
+    <ul>
+      <li>Mantener el orden y la limpieza en el área de trabajo</li>
+      <li>No consumir alimentos o bebidas cerca de los equipos</li>
+      <li>Utilizar el equipo únicamente para fines académicos</li>
+      <li>No modificar la configuración del sistema ni instalar software sin autorización</li>
+      <li>Apagar correctamente el equipo al finalizar la sesión</li>
+      <li>Reportar cualquier falla o anomalía al docente</li>
+      <li>Realizar respaldo periódico en almacenamiento externo o en la nube</li>
+      <li>Citar adecuadamente las fuentes de información utilizadas</li>
+    </ul>
+
+    <h3>Rúbrica de Evaluación de Prácticas</h3>
+    <table>
+      <tr><th>Aspecto</th><th>Logrado (3)</th><th>En proceso (2)</th><th>No logrado (1)</th></tr>
+      <tr><td>Presentación y formato</td><td>Formato profesional, sin errores</td><td>Formato aceptable con errores menores</td><td>Formato deficiente</td></tr>
+      <tr><td>Contenido teórico</td><td>Completo y bien fundamentado</td><td>Aceptable con algunas omisiones</td><td>Insuficiente o incorrecto</td></tr>
+      <tr><td>Procedimiento</td><td>Completo y detallado</td><td>Completo pero poco detallado</td><td>Incompleto</td></tr>
+      <tr><td>Resultados</td><td>Claros y bien evidenciados</td><td>Presentes pero poco claros</td><td>Ausentes o incorrectos</td></tr>
+      <tr><td>Conclusiones y referencias</td><td>Conclusiones sólidas, referencias APA correctas</td><td>Conclusiones básicas, referencias con errores</td><td>Conclusiones ausentes, sin referencias</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ==================== ANEXO: INDICADOR 1.2.4 ==================== -->
+<section id="anexo" class="section">
+  <div class="section-header" onclick="this.classList.toggle('collapsed')">
+    <span class="toggle">&#x25BC;</span>
+    <h2>Anexo: Indicador 1.2.4 &mdash; Manual de Prácticas</h2>
+  </div>
+  <div class="section-content">
+    <div class="annex-box">
+      <h3>Relación entre Indicadores 1.2.3 y 1.2.4</h3>
+      <p>El <strong>Indicador 1.2.3</strong> (Paquete para la Docencia) exige los siguientes componentes: programa sintético, carta descriptiva, secuencias didácticas, instrumentos de evaluación, cuaderno de trabajo, antología comentada y manual de prácticas.</p>
+      <p>El <strong>Indicador 1.2.4</strong> (Manual de Prácticas) exige un documento que contenga prácticas de laboratorio con objetivos, fundamentos teóricos, materiales, procedimientos y evaluación.</p>
+      <p><strong>Conclusión:</strong> El <strong>Componente 7</strong> del presente Paquete para la Docencia (Manual de Prácticas con 6 prácticas de laboratorio) satisface simultáneamente los requisitos del Indicador 1.2.4. Ambos indicadores quedan cubiertos por un mismo documento, descrito en detalle en la sección anterior.</p>
+      <p style="margin-top:1rem;">Las 6 prácticas incluidas abarcan todas las unidades del curso y están diseñadas para el laboratorio de cómputo, incluyendo: AVA UNACAR-TA, TICC, procesador de textos, presentaciones multimedia, búsqueda científica y trabajo colaborativo en la nube.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== INTEGRIDAD ==================== -->
+<section id="integridad">
+  <h2>&#x1F512; Verificaci&oacute;n de integridad (SHA-256)</h2>
+  <p>Para garantizar la autenticidad del Paquete para la Docencia, se registran las huellas digitales SHA-256 de los 12 documentos fuente (<code>Secuencias/markdown/</code>). Verificar con <code>certutil -hashfile <archivo> SHA256</code> (Windows) o <code>sha256sum <archivo></code> (Linux/macOS).</p>
+  <details>
+    <summary style="cursor:pointer;font-weight:600;color:var(--unacar);">Mostrar tabla de hashes (12 documentos)</summary>
+    <table style="border-collapse:collapse;margin-top:1rem;width:100%;">
+      <thead><tr><th style="padding:0.25rem 0.5rem;border:1px solid var(--border);background:var(--card);text-align:left;">Documento</th><th style="padding:0.25rem 0.5rem;border:1px solid var(--border);background:var(--card);text-align:left;">SHA-256</th></tr></thead>
+      <tbody>
+      <tr><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-size:0.75rem;">Antologia_Comentada_-_Tecnologias_y_Manejo_de_la_Informacion.md</td><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-family:monospace;font-size:0.7rem;word-break:break-all;">29869974c8357c9026b5608c9350c6af5659eb84b9046e9495c713f039a6f365</td></tr>
+      <tr><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-size:0.75rem;">Carta_Descriptiva_-_Tecnologias_y_Manejo_de_la_Informacion.md</td><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-family:monospace;font-size:0.7rem;word-break:break-all;">d120cef3ca952f18db059f7ed94f56efc349b3e0f3d185393e1cc07d7d95d2bc</td></tr>
+      <tr><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-size:0.75rem;">Cuaderno_de_Trabajo_-_Tecnologias_y_Manejo_de_la_Informacion.md</td><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-family:monospace;font-size:0.7rem;word-break:break-all;">6512cb527ecc8ffe85244bc73ee9ddb8c9e3b0d91a403eb7df8ba7e96102c761</td></tr>
+      <tr><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-size:0.75rem;">Dictamen_de_Software_Educativo_-_MecaDactilo.md</td><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-family:monospace;font-size:0.7rem;word-break:break-all;">a75950a257c96399d14c65d3154964ff63bd38c03eae650d56f0c7473dfa058b</td></tr>
+      <tr><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-size:0.75rem;">Ficha_Tecnica_OVA_-_MecaDactilo.md</td><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-family:monospace;font-size:0.7rem;word-break:break-all;">ab584c01f7d6276da6e0c8f4ca872e7b298c234840e540a277cad04a61fff2d4</td></tr>
+      <tr><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-size:0.75rem;">Formato_sintetico_TICs_RGF.md</td><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-family:monospace;font-size:0.7rem;word-break:break-all;">35abc1afb60b95d41932aab372023d53a8eb14f8d038d8eadfa223650f1ee358</td></tr>
+      <tr><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-size:0.75rem;">Instrumentos_de_Evaluacion_-_Tecnologias_y_Manejo_de_la_Informacion.md</td><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-family:monospace;font-size:0.7rem;word-break:break-all;">ef799024c44ec07ac7f859931b7e451cf18b6d3eb840d773ece0f22db6c21d79</td></tr>
+      <tr><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-size:0.75rem;">Manual_de_Practicas_-_Tecnologias_y_Manejo_de_la_Informacion.md</td><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-family:monospace;font-size:0.7rem;word-break:break-all;">20e6e3f53231d0366d212be0638fd6712cd8f981c43e956e92a46b4725c679f3</td></tr>
+      <tr><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-size:0.75rem;">Programa_Sintetico_-_Tecnologias_y_Manejo_de_la_Informacion.md</td><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-family:monospace;font-size:0.7rem;word-break:break-all;">a3537cd05b49ca1605379e26877857366d5ba466ab23074716bc5a0abc377cc5</td></tr>
+      <tr><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-size:0.75rem;">Secuencia_1de3_-_Aula_Virtual_y_TICC.md</td><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-family:monospace;font-size:0.7rem;word-break:break-all;">547650c69c490daa410091b44dc60642aebba4efa490e31e46df41f4b038ce7a</td></tr>
+      <tr><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-size:0.75rem;">Secuencia_2de3_-_Herramientas_de_Productividad_e_Informacion.md</td><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-family:monospace;font-size:0.7rem;word-break:break-all;">51f8b65591aecad6a6fa921f02c52a614318345a33c2f818c77df9e8e7c1cc97</td></tr>
+      <tr><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-size:0.75rem;">Secuencia_3de3_-_Trabajo_Colaborativo_TICC.md</td><td style="padding:0.25rem 0.5rem;border:1px solid var(--border);font-family:monospace;font-size:0.7rem;word-break:break-all;">c933a87d282befa8aee1e0ecbd68be81f8a03cde4e77d0f8f9bf514ff0b1ef8c</td></tr>
+      </tbody>
+    </table>
+  </details>
+</section>
+
+<hr>
+<p style="text-align:center; color:var(--text-light); font-size:0.85rem;">
+  OVA &mdash; Paquete para la Docencia &mdash; Indicador ESDEPED 1.2.3<br>
+  Universidad Autónoma del Carmen &mdash; 2026<br>
+  <em>Fuente: Secuencias/markdown/ (12 documentos)</em>
+</p>
+
+</div><!-- /.main -->
+
+<button class="print-btn" onclick="window.print()">&#x1F5A8; Imprimir / PDF</button>
+
+<script>
+  // Abrir sección desde hash al cargar
+  window.addEventListener('load', function() {
+    const hash = window.location.hash;
+    if (hash) {
+      const target = document.querySelector(hash);
+      if (target) {
+        setTimeout(function() {
+          target.scrollIntoView({ behavior: 'smooth' });
+        }, 100);
+      }
+    }
+  });
+</script>
+
+</body>
+</html>
