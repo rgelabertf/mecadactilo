@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Users, Award, Settings, CheckCircle, Trash2, Calendar, ShieldAlert,
-  Play, Pause, FastForward, FileText, Download, Plus, CheckSquare, RefreshCw
+  Play, Pause, FastForward, FileText, Download, Plus, CheckSquare, RefreshCw,
+  BarChart2, TrendingUp, TrendingDown, Minus, AlertTriangle, AlertCircle, Eye
 } from 'lucide-react';
 import { Attempt, Lesson } from '../types';
 import { useAuth } from '../firebase/AuthContext';
@@ -23,7 +24,7 @@ export default function TeacherModule({
 }: TeacherModuleProps) {
   
   // Tab controller
-  const [activeSubTab, setActiveSubTab] = useState<'roster' | 'replays' | 'lessons-editor' | 'exports'>('roster');
+  const [activeSubTab, setActiveSubTab] = useState<'roster' | 'replays' | 'lessons-editor' | 'exports' | 'resumen'>('roster');
 
   // Lesson Editor State
   const [newLessonTitle, setNewLessonTitle] = useState('');
@@ -184,6 +185,100 @@ export default function TeacherModule({
 
   const studentsList = Object.values(uniqueStudentMap);
 
+  // --- RESUMEN ESTUDIANTE: lógica extendida ---
+  const ALERTAS = { inactividadDias: 7, caidaPpmPct: 15, precisionMinima: 90 };
+
+  interface StudentSummary {
+    name: string;
+    userId: string;
+    totalSessions: number;
+    totalMinutes: number;
+    avgNetWpm: number;
+    avgAccuracy: number;
+    totalXP: number;
+    currentStreak: number;
+    lastSessionDate: string;
+    firstSessionDate: string;
+    trendWpm: 'up' | 'down' | 'flat';
+    riskLevel: 'none' | 'low' | 'medium' | 'high';
+    sparklineData: { week: string; avgPpm: number }[];
+  }
+
+  const studentSummaries: StudentSummary[] = studentsList.map(s => {
+    const studentAttempts = attempts.filter(a => a.studentName === s.name);
+    const sorted = [...studentAttempts].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    
+    const totalMinutes = Math.round(studentAttempts.reduce((sum, a) => sum + (a.timeSpent || 0), 0) / 60);
+    const totalXP = studentAttempts.reduce((sum, a) => sum + (a.xpEarned || 0), 0);
+    const currentStreak = sorted.length > 0 ? sorted[sorted.length - 1].streakAtTime || 0 : 0;
+    const lastSession = sorted.length > 0 ? sorted[sorted.length - 1].date : '';
+    const firstSession = sorted.length > 0 ? sorted[0].date : '';
+
+    // Agrupar por semana ISO
+    const weekly: Record<string, { sumPpm: number; count: number; sumAcc: number }> = {};
+    studentAttempts.forEach(a => {
+      const d = new Date(a.date);
+      const dTime = d.getTime();
+      const year = d.getUTCFullYear();
+      const week = Math.ceil((((dTime - new Date(Date.UTC(year, 0, 1)).getTime()) / 86400000 + 1) / 7));
+      const key = `${year}-W${String(week).padStart(2, '0')}`;
+      if (!weekly[key]) weekly[key] = { sumPpm: 0, count: 0, sumAcc: 0 };
+      weekly[key].sumPpm += (a.netWpm || a.wpm || 0);
+      weekly[key].count += 1;
+      weekly[key].sumAcc += (a.accuracy || 0);
+    });
+    const weeklyArr = Object.entries(weekly)
+      .map(([week, v]) => ({ week, avgPpm: Math.round(v.sumPpm / v.count), avgAcc: Math.round(v.sumAcc / v.count), sessions: v.count }))
+      .sort((a, b) => a.week.localeCompare(b.week));
+
+    // Tendencia: últimas 2 semanas vs anteriores
+    let trendWpm: 'up' | 'down' | 'flat' = 'flat';
+    if (weeklyArr.length >= 2) {
+      const recent = weeklyArr.slice(-2).reduce((s, w) => s + w.avgPpm, 0) / 2;
+      const older = weeklyArr.slice(0, -2).reduce((s, w) => s + w.avgPpm, 0) / Math.max(1, weeklyArr.length - 2);
+      const diffPct = older > 0 ? (recent - older) / older * 100 : 0;
+      if (diffPct > 5) trendWpm = 'up';
+      else if (diffPct < -5) trendWpm = 'down';
+    }
+
+    // Riesgo
+    let riskLevel: 'none' | 'low' | 'medium' | 'high' = 'none';
+    const daysSinceLast = lastSession ? Math.floor((Date.now() - new Date(lastSession).getTime()) / 86400000) : 999;
+    if (daysSinceLast > ALERTAS.inactividadDias) riskLevel = 'high';
+    else if (daysSinceLast > 3) riskLevel = 'low';
+    if (trendWpm === 'down') {
+      const recent = weeklyArr.slice(-2).reduce((s, w) => s + w.avgPpm, 0) / 2;
+      const older = weeklyArr.slice(0, -2).reduce((s, w) => s + w.avgPpm, 0) / Math.max(1, weeklyArr.length - 2);
+      if (older > 0 && (recent - older) / older * 100 < -ALERTAS.caidaPpmPct) riskLevel = 'high';
+      else if (riskLevel !== 'high') riskLevel = 'medium';
+    }
+    if (s.avgAccuracy < ALERTAS.precisionMinima && riskLevel !== 'high') riskLevel = 'medium';
+
+    return {
+      name: s.name,
+      userId: attempts.find(a => a.studentName === s.name)?.userId || '',
+      totalSessions: s.attempts,
+      totalMinutes,
+      avgNetWpm: s.avgSpeed,
+      avgAccuracy: s.avgAccuracy,
+      totalXP,
+      currentStreak,
+      lastSessionDate: lastSession,
+      firstSessionDate: firstSession,
+      trendWpm,
+      riskLevel,
+      sparklineData: weeklyArr.slice(-8).map(w => ({ week: w.week, avgPpm: w.avgPpm })),
+    };
+  });
+
+  // Modal state
+  const [selectedStudentDetail, setSelectedStudentDetail] = useState<StudentSummary | null>(null);
+
+  // Filtros resumen
+  const [resumenFilterPeriod, setResumenFilterPeriod] = useState<'all' | '4w' | '8w'>('all');
+  const [resumenFilterName, setResumenFilterName] = useState('');
+  const [resumenFilterAlertsOnly, setResumenFilterAlertsOnly] = useState(false);
+
   // Data Exporters
   const triggerExport = (format: 'csv' | 'xml' | 'html') => {
     let dataStr = '';
@@ -270,11 +365,17 @@ export default function TeacherModule({
         >
           Editor de Lecciones Currículum & RSS
         </button>
-        <button
+<button
           onClick={() => setActiveSubTab('exports')}
           className={'flex-1 py-1.5 px-3 text-xs font-bold rounded-lg transition-all text-center whitespace-nowrap ' + (activeSubTab === 'exports' ? 'bg-indigo-600 text-white shadow shadow-indigo-600/20' : 'text-slate-400 hover:text-white hover:bg-slate-800/30')}
         >
           Reportes de Exportación Distrital
+        </button>
+        <button
+          onClick={() => setActiveSubTab('resumen')}
+          className={'flex-1 py-1.5 px-3 text-xs font-bold rounded-lg transition-all text-center whitespace-nowrap ' + (activeSubTab === 'resumen' ? 'bg-indigo-600 text-white shadow shadow-indigo-600/20' : 'text-slate-400 hover:text-white hover:bg-slate-800/30')}
+        >
+          📊 Resumen Estudiante
         </button>
       </div>
 
@@ -625,6 +726,271 @@ export default function TeacherModule({
               >
                 <FileText className="w-3.5 h-3.5" /> Imprimir con Navegador
               </button>
+            </div>
+          </div>
+</div>
+      )}
+
+      {/* --- SUB-TAB 5: RESUMEN ESTUDIANTE --- */}
+      {activeSubTab === 'resumen' && (
+        <div className="bg-slate-900/40 border border-slate-800 rounded-2xl p-6 space-y-6 backdrop-blur-md shadow-xl">
+          {/* Filtros */}
+          <div className="flex flex-wrap gap-4 items-end bg-slate-950/50 p-4 rounded-xl border border-slate-800">
+            <div className="flex-1 min-w-[200px]">
+              <label className="block text-[10px] text-slate-400 font-mono mb-1">Período</label>
+              <select
+                value={resumenFilterPeriod}
+                onChange={e => setResumenFilterPeriod(e.target.value as any)}
+                className="w-full bg-slate-900 border border-slate-850 rounded-lg p-2 text-white text-xs focus:outline-none focus:border-indigo-500"
+              >
+                <option value="all">Todo el historial</option>
+                <option value="4w">Últimas 4 semanas</option>
+                <option value="8w">Últimas 8 semanas</option>
+              </select>
+            </div>
+            <div className="flex-1 min-w-[200px]">
+              <label className="block text-[10px] text-slate-400 font-mono mb-1">Alumno</label>
+              <input
+                type="text"
+                placeholder="Filtrar por nombre..."
+                value={resumenFilterName}
+                onChange={e => setResumenFilterName(e.target.value)}
+                className="w-full bg-slate-900 border border-slate-850 rounded-lg p-2 text-white text-xs focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+            <label className="flex items-center gap-2 cursor-pointer text-white text-xs">
+              <input
+                type="checkbox"
+                checked={resumenFilterAlertsOnly}
+                onChange={e => setResumenFilterAlertsOnly(e.target.checked)}
+                className="w-4 h-4 rounded border-slate-700 text-indigo-600 focus:ring-indigo-500"
+              />
+              Solo con alertas
+            </label>
+          </div>
+
+          {/* Tabla Resumen */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left divide-y divide-slate-800">
+              <thead className="bg-slate-950 text-slate-400 font-mono uppercase text-[10px]">
+                <tr>
+                  <th className="p-3">Alumno</th>
+                  <th className="p-3 text-right">Sesiones</th>
+                  <th className="p-3 text-right">Min Tot</th>
+                  <th className="p-3 text-right">PPM Prom</th>
+                  <th className="p-3 text-right">Prec Prom</th>
+                  <th className="p-3 text-right">XP</th>
+                  <th className="p-3 text-right">Rach</th>
+                  <th className="p-3">Última Sesión</th>
+                  <th className="p-3">Tendencia</th>
+                  <th className="p-3">Riesgo</th>
+                  <th className="p-3 text-center">Acción</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60 font-mono">
+                {studentSummaries
+                  .filter(s => {
+                    if (resumenFilterName && !s.name.toLowerCase().includes(resumenFilterName.toLowerCase())) return false;
+                    if (resumenFilterAlertsOnly && s.riskLevel === 'none') return false;
+                    return true;
+                  })
+                  .map(s => (
+                    <tr key={s.name} className="hover:bg-slate-850/40 cursor-pointer" onClick={() => setSelectedStudentDetail(s)}>
+                      <td className="p-3 font-sans font-bold text-white">{s.name}</td>
+                      <td className="p-3 text-right text-emerald-400 font-bold">{s.totalSessions}</td>
+                      <td className="p-3 text-right text-amber-400">{s.totalMinutes}</td>
+                      <td className="p-3 text-right text-indigo-400 font-bold">{s.avgNetWpm}</td>
+                      <td className="p-3 text-right text-amber-400">{s.avgAccuracy}%</td>
+                      <td className="p-3 text-right text-cyan-400">{s.totalXP}</td>
+                      <td className="p-3 text-right text-emerald-400">{s.currentStreak}</td>
+                      <td className="p-3 text-slate-300">{s.lastSessionDate ? new Date(s.lastSessionDate).toLocaleDateString('es-ES') : '—'}</td>
+                      <td className="p-3">
+                        <div className="flex justify-center">
+                          {s.trendWpm === 'up' && <span title="Subida >5%"><TrendingUp className="w-4 h-4 text-emerald-400" /></span>}
+                          {s.trendWpm === 'down' && <span title="Bajada >5%"><TrendingDown className="w-4 h-4 text-rose-400" /></span>}
+                          {s.trendWpm === 'flat' && <span title="Estable (±5%)"><Minus className="w-4 h-4 text-slate-400" /></span>}
+                        </div>
+                      </td>
+                      <td className="p-3">
+                        <span className={`px-2 py-0.5 rounded-full border text-[10px] font-black tracking-wide ${
+                          s.riskLevel === 'high' ? 'bg-rose-500/10 text-rose-400 border-rose-500/20' :
+                          s.riskLevel === 'medium' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' :
+                          s.riskLevel === 'low' ? 'bg-yellow-500/10 text-yellow-400 border-yellow-500/20' :
+                          'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                        }`}>
+                          {s.riskLevel === 'high' ? '🔴 Alto' : s.riskLevel === 'medium' ? '🟠 Medio' : s.riskLevel === 'low' ? '🟡 Bajo' : '🟢 OK'}
+                        </span>
+                      </td>
+                      <td className="p-3 text-center">
+                        <button
+                          onClick={e => { e.stopPropagation(); setSelectedStudentDetail(s); }}
+                          className="text-indigo-400 hover:text-indigo-300 text-xs font-bold px-2 py-1 rounded border border-indigo-500/30 transition"
+                        >
+                          <Eye className="w-3.5 h-3.5 inline mr-1" /> Ver
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Resumen global */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+            <div className="bg-slate-950 p-4 rounded-xl border border-slate-800">
+              <div className="text-2xl font-bold text-emerald-400">{studentSummaries.reduce((s, a) => s + a.totalSessions, 0)}</div>
+              <div className="text-[10px] text-slate-400 font-mono">Total Sesiones</div>
+            </div>
+            <div className="bg-slate-950 p-4 rounded-xl border border-slate-800">
+              <div className="text-2xl font-bold text-indigo-400">{Math.round(studentSummaries.reduce((s, a) => s + a.avgNetWpm, 0) / Math.max(1, studentSummaries.length))}</div>
+              <div className="text-[10px] text-slate-400 font-mono">PPM Promedio Grupo</div>
+            </div>
+            <div className="bg-slate-950 p-4 rounded-xl border border-slate-800">
+              <div className="text-2xl font-bold text-amber-400">{Math.round(studentSummaries.reduce((s, a) => s + a.avgAccuracy, 0) / Math.max(1, studentSummaries.length))}%</div>
+              <div className="text-[10px] text-slate-400 font-mono">Precisión Promedio</div>
+            </div>
+            <div className="bg-slate-950 p-4 rounded-xl border border-slate-800">
+              <div className="text-2xl font-bold text-rose-400">{studentSummaries.filter(s => s.riskLevel !== 'none').length}</div>
+              <div className="text-[10px] text-slate-400 font-mono">Con Alertas</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Detalle Alumno */}
+      {selectedStudentDetail && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setSelectedStudentDetail(null)}>
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 w-full max-w-3xl max-h-[85vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-start mb-4 border-b border-slate-800 pb-3">
+              <div>
+                <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                  <BarChart2 className="w-5 h-5 text-indigo-400" />
+                  Detalle: {selectedStudentDetail.name}
+                </h3>
+                <p className="text-xs text-slate-400">ID: {selectedStudentDetail.userId} · Desde {selectedStudentDetail.firstSessionDate ? new Date(selectedStudentDetail.firstSessionDate).toLocaleDateString('es-ES') : '—'}</p>
+              </div>
+              <button onClick={() => setSelectedStudentDetail(null)} className="text-slate-400 hover:text-white p-1">✕</button>
+            </div>
+
+            {/* Sparkline PPM */}
+            <div className="mb-6">
+              <h4 className="text-xs font-bold text-slate-400 mb-2">Evolución PPM (últimas 8 semanas)</h4>
+              <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 h-48 relative">
+                {selectedStudentDetail.sparklineData.length > 0 && (
+                  <>
+                    <svg width="100%" height="100%" viewBox="0 0 400 150" preserveAspectRatio="none">
+                      <defs>
+                        <linearGradient id="ppmGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#6366f1" stopOpacity="0.3" />
+                          <stop offset="100%" stopColor="#6366f1" stopOpacity="0" />
+                        </linearGradient>
+                      </defs>
+                      {(() => {
+                        const data = selectedStudentDetail.sparklineData;
+                        const maxPpm = Math.max(...data.map(d => d.avgPpm), 10);
+                        const minPpm = Math.min(...data.map(d => d.avgPpm), 0);
+                        const range = maxPpm - minPpm || 1;
+                        const stepX = 400 / Math.max(1, data.length - 1);
+                        const points = data.map((d, i) => {
+                          const x = i * stepX;
+                          const y = 130 - ((d.avgPpm - minPpm) / range * 120);
+                          return `${x},${y}`;
+                        }).join(' ');
+                        return <path d={`M${points}`} stroke="#6366f1" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />;
+                      })()}
+                      <path d={`M${selectedStudentDetail.sparklineData.map((d, i) => {
+                        const maxPpm = Math.max(...selectedStudentDetail.sparklineData.map(d => d.avgPpm), 10);
+                        const minPpm = Math.min(...selectedStudentDetail.sparklineData.map(d => d.avgPpm), 0);
+                        const range = maxPpm - minPpm || 1;
+                        const stepX = 400 / Math.max(1, selectedStudentDetail.sparklineData.length - 1);
+                        const x = i * stepX;
+                        const y = 130 - ((d.avgPpm - minPpm) / range * 120);
+                        return `${x},${y}`;
+                      }).join(' ')}`} stroke="#6366f1" strokeWidth="2" fill="url(#ppmGrad)" />
+                      {selectedStudentDetail.sparklineData.map((d, i) => (
+                        <circle key={i} cx={i * (400 / Math.max(1, selectedStudentDetail.sparklineData.length - 1))} cy={130 - ((d.avgPpm - Math.min(...selectedStudentDetail.sparklineData.map(d => d.avgPpm), 0)) / (Math.max(...selectedStudentDetail.sparklineData.map(d => d.avgPpm), 10) - Math.min(...selectedStudentDetail.sparklineData.map(d => d.avgPpm), 0) || 1) * 120)} r="4" fill="#6366f1" />
+                      ))}
+                    </svg>
+                  </>
+                )}
+                {selectedStudentDetail.sparklineData.length === 0 && (
+                  <div className="absolute inset-0 flex items-center justify-center text-slate-500 text-xs">Sin datos suficientes</div>
+                )}
+              </div>
+            </div>
+
+            {/* Sparkline Precisión */}
+            <div className="mb-6">
+              <h4 className="text-xs font-bold text-slate-400 mb-2">Evolución Precisión (últimas 8 semanas)</h4>
+              <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 h-48 relative">
+                {(() => {
+                  const data = selectedStudentDetail.sparklineData;
+                  if (data.length === 0) return <div className="absolute inset-0 flex items-center justify-center text-slate-500 text-xs">Sin datos suficientes</div>;
+                  const weeklyAcc = data.map((d, i) => {
+                    // Buscar precisión real de esa semana
+                    const studentAttempts = attempts.filter(a => a.studentName === selectedStudentDetail.name);
+                    const weekly = studentAttempts.filter(a => {
+                      const ad = new Date(a.date);
+                      const adTime = ad.getTime();
+                      const year = ad.getUTCFullYear();
+                      const week = Math.ceil((((adTime - new Date(Date.UTC(year, 0, 1)).getTime()) / 86400000 + 1) / 7));
+                      return `${year}-W${String(week).padStart(2, '0')}` === d.week;
+                    });
+                    return weekly.length > 0 ? weekly.reduce((s, a) => s + (a.accuracy || 0), 0) / weekly.length : 0;
+                  });
+                  const maxAcc = Math.max(...weeklyAcc, 50);
+                  const minAcc = Math.min(...weeklyAcc, 0);
+                  const range = maxAcc - minAcc || 1;
+                  const stepX = 400 / Math.max(1, weeklyAcc.length - 1);
+                  return (
+                    <svg width="100%" height="100%" viewBox="0 0 400 150" preserveAspectRatio="none">
+                      <path d={weeklyAcc.map((acc, i) => {
+                        const x = i * stepX;
+                        const y = 130 - ((acc - minAcc) / range * 120);
+                        return `${x},${y}`;
+                      }).join(' ')} stroke="#10b981" strokeWidth="2" fill="none" strokeDasharray="4,4" strokeLinecap="round" strokeLinejoin="round" />
+                      {weeklyAcc.map((acc, i) => (
+                        <circle key={i} cx={i * stepX} cy={130 - ((acc - minAcc) / range * 120)} r="4" fill="#10b981" />
+                      ))}
+                    </svg>
+                  );
+                })()}
+              </div>
+            </div>
+
+            {/* Detalle sesiones */}
+            <div>
+              <h4 className="text-xs font-bold text-slate-400 mb-2">Sesiones del alumno</h4>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left divide-y divide-slate-800">
+                  <thead className="bg-slate-950 text-slate-400 font-mono uppercase text-[10px]">
+                    <tr>
+                      <th className="p-2">Fecha</th>
+                      <th className="p-2">Lección</th>
+                      <th className="p-2 text-right">PPM</th>
+                      <th className="p-2 text-right">Prec</th>
+                      <th className="p-2 text-right">Min</th>
+                      <th className="p-2 text-right">XP</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/60 font-mono">
+                    {attempts
+                      .filter(a => a.studentName === selectedStudentDetail.name)
+                      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+                      .slice(0, 20)
+                      .map(a => (
+                        <tr key={a.id} className="hover:bg-slate-850/40">
+                          <td className="p-2">{new Date(a.date).toLocaleDateString('es-ES')}</td>
+                          <td className="p-2 text-slate-300">{a.lessonTitle}</td>
+                          <td className="p-2 text-right text-indigo-400 font-bold">{a.netWpm || a.wpm || '—'}</td>
+                          <td className="p-2 text-right text-amber-400">{a.accuracy}%</td>
+                          <td className="p-2 text-right text-amber-400">{Math.round((a.timeSpent || 0) / 60)}</td>
+                          <td className="p-2 text-right text-cyan-400">{a.xpEarned || 0}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>

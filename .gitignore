@@ -8,3 +8,8 @@ scripts/*.pem
 exports/
 *.tsbuildinfo
 .firebase/
+# Scripts locales de exportacion/reportes (no publicar)
+export-firestore.cjs
+export-firestore.mjs
+scripts/fetch-user-data.mjs
+scripts/quick-teacher-report.mjs

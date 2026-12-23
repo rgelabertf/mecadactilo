@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
+import * as d3 from 'd3';
 import {
   Keyboard, Award, Flame, Zap, Play, CheckCircle, RotateCcw,
   HelpCircle, EyeOff, Sparkles, BookOpen, Clock, AlertCircle, Heart,
-  Settings, RefreshCw, FileText
+  Settings, RefreshCw, FileText, Target, TrendingUp, Medal, Calendar
 } from 'lucide-react';
 import { Lesson, Attempt, KeystrokeEvent, Finger, fingerToString } from '../types';
 import { KEY_FINGER_MAP, FINGER_COLORS } from '../data/typingData';
@@ -20,7 +21,7 @@ interface StudentModuleProps {
 }
 
 export default function StudentModule({ lessons, attempts, onNewAttempt, studentName }: StudentModuleProps) {
-  const [activeTab, setActiveTab] = useState<'lessons' | 'review' | 'dashboard' | 'race' | 'cert'>('lessons');
+  const [activeTab, setActiveTab] = useState<'lessons' | 'review' | 'dashboard' | 'race' | 'cert' | 'evolution'>('lessons');
 
   const [layout] = useState<'QWERTY'>('QWERTY');
   const [showHands, setShowHands] = useState(true);
@@ -564,6 +565,12 @@ export default function StudentModule({ lessons, attempts, onNewAttempt, student
         >
           <Award className="w-3.5 h-3.5 inline mr-1.5" /> Certificados
         </button>
+        <button
+          onClick={() => { setActiveTab('evolution'); setActiveLesson(null); }}
+          className={`flex-1 py-2 px-3 text-xs font-bold rounded-lg transition-all text-center whitespace-nowrap ${activeTab === 'evolution' ? 'bg-indigo-600 text-white shadow shadow-indigo-600/20' : 'text-slate-400 hover:text-white hover:bg-slate-800/30'}`}
+        >
+          <Zap className="w-3.5 h-3.5 inline mr-1.5" /> Mi Evolución
+        </button>
       </div>
 
       {/* --- ACTIVE RUNNING LESSON OVERLAY --- */}
@@ -946,6 +953,385 @@ export default function StudentModule({ lessons, attempts, onNewAttempt, student
         </div>
       )}
 
+      {/* --- TAB 6: MI EVOLUCIÓN --- */}
+      {activeTab === 'evolution' && (
+        <div className="bg-slate-900/40 border border-slate-800 p-6 rounded-2xl text-left space-y-6 backdrop-blur-md shadow-xl">
+          <EvolutionTab
+            attempts={studentAttempts}
+            lessons={lessons}
+            studentName={studentName}
+            studentMaxWpm={studentMaxWpm}
+            studentAvgAccuracy={studentAvgAccuracy}
+            currentLevel={currentLevel}
+            xp={xp}
+            streak={streak}
+            maxStreak={maxStreak}
+          />
+        </div>
+      )}
+
     </div>
   );
+}
+
+interface EvolutionTabProps {
+  attempts: Attempt[];
+  lessons: Lesson[];
+  studentName: string;
+  studentMaxWpm: number;
+  studentAvgAccuracy: number;
+  currentLevel: number;
+  xp: number;
+  streak: number;
+  maxStreak: number;
+}
+
+function EvolutionTab({ attempts, lessons, studentName, studentMaxWpm, studentAvgAccuracy, currentLevel, xp, streak, maxStreak }: EvolutionTabProps) {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const weekData = React.useMemo(() => {
+    const weeks: Map<string, { wpm: number[]; acc: number[]; sessions: number }> = new Map();
+
+    attempts.forEach(attempt => {
+      const date = new Date(attempt.date);
+      const year = date.getFullYear();
+      const weekNum = getISOWeek(date);
+      const key = `${year}-W${weekNum.toString().padStart(2, '0')}`;
+
+      if (!weeks.has(key)) {
+        weeks.set(key, { wpm: [], acc: [], sessions: 0 });
+      }
+      const data = weeks.get(key)!;
+      data.wpm.push(attempt.netWpm);
+      data.acc.push(attempt.accuracy);
+      data.sessions += 1;
+    });
+
+    return Array.from(weeks.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-12)
+      .map(([weekKey, data]) => ({
+        week: weekKey,
+        avgWpm: Math.round(data.wpm.reduce((a, b) => a + b, 0) / data.wpm.length),
+        avgAcc: Math.round(data.acc.reduce((a, b) => a + b, 0) / data.acc.length * 10) / 10,
+        sessions: data.sessions,
+        maxWpm: Math.max(...data.wpm),
+      }));
+  }, [attempts]);
+
+  const currentLesson = lessons.find(l => l.targetWpm > studentMaxWpm) || lessons[lessons.length - 1];
+  const targetWpm = currentLesson?.targetWpm || 25;
+  const targetAccuracy = 95;
+  const netTarget = Math.round(targetWpm * targetAccuracy / 100);
+  const currentProgress = Math.min(100, Math.round((studentMaxWpm / targetWpm) * 100));
+  const accuracyProgress = Math.min(100, Math.round((studentAvgAccuracy / targetAccuracy) * 100));
+
+  const recentSessions = React.useMemo(() =>
+    attempts
+      .slice(-10)
+      .reverse()
+      .map(a => ({
+        date: new Date(a.date).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+        lesson: a.lessonTitle,
+        wpm: a.netWpm,
+        acc: a.accuracy,
+        min: Math.round(a.duration / 60),
+        xp: a.xpEarned,
+      })),
+    [attempts]
+  );
+
+  const achievements = React.useMemo(() => {
+    const list = [];
+    if (attempts.length > 0) list.push({ icon: '🌟', label: 'Primera semana completa', earned: true });
+    const accStreak = attempts.slice(-3).every(a => a.accuracy >= 90);
+    if (accStreak && attempts.length >= 3) list.push({ icon: '🎯', label: 'Precisión >90% 3 semanas seguidas', earned: true });
+    if (streak > 0) list.push({ icon: '🔥', label: `Racha actual: ${streak} días`, earned: true });
+    if (studentMaxWpm < targetWpm) list.push({ icon: '🎯', label: `Próxima meta: +${targetWpm - studentMaxWpm} WPM`, earned: false });
+    return list;
+  }, [attempts, streak, studentMaxWpm, targetWpm]);
+
+  useEffect(() => {
+    if (!svgRef.current || !containerRef.current || weekData.length === 0) return;
+
+    const container = containerRef.current;
+    const svg = d3.select(svgRef.current);
+    svg.selectAll('*').remove();
+
+    const width = container.clientWidth;
+    const height = 280;
+    const margin = { top: 20, right: 60, bottom: 40, left: 60 };
+    const innerWidth = width - margin.left - margin.right;
+    const innerHeight = height - margin.top - margin.bottom;
+
+    svg.attr('width', width).attr('height', height);
+
+    const g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+
+    const xScale = d3.scaleBand()
+      .domain(weekData.map(d => d.week))
+      .range([0, innerWidth])
+      .padding(0.3);
+
+    const yWpmScale = d3.scaleLinear()
+      .domain([0, d3.max(weekData, d => d.maxWpm) || 50])
+      .nice()
+      .range([innerHeight, 0]);
+
+    const yAccScale = d3.scaleLinear()
+      .domain([80, 100])
+      .range([innerHeight, 0]);
+
+    const lineWpm = d3.line<typeof weekData[0]>()
+      .x(d => xScale(d.week)! + xScale.bandwidth() / 2)
+      .y(d => yWpmScale(d.avgWpm))
+      .curve(d3.curveMonotoneX);
+
+    const lineAcc = d3.line<typeof weekData[0]>()
+      .x(d => xScale(d.week)! + xScale.bandwidth() / 2)
+      .y(d => yAccScale(d.avgAcc))
+      .curve(d3.curveMonotoneX);
+
+    g.append('g')
+      .attr('transform', `translate(0,${innerHeight})`)
+      .call(d3.axisBottom(xScale).tickFormat(d => d.replace('-W', ' S')))
+      .selectAll('text')
+      .style('font-size', '10px')
+      .style('fill', '#94a3b8')
+      .attr('transform', 'rotate(-45)')
+      .attr('text-anchor', 'end');
+
+    g.append('g')
+      .call(d3.axisLeft(yWpmScale).ticks(5).tickFormat(d => `${d}`))
+      .selectAll('text')
+      .style('font-size', '10px')
+      .style('fill', '#6366f1');
+
+    const yAxisRight = g.append('g')
+      .attr('transform', `translate(${innerWidth},0)`)
+      .call(d3.axisRight(yAccScale).ticks(4).tickFormat(d => `${d}%`))
+      .selectAll('text')
+      .style('font-size', '10px')
+      .style('fill', '#10b981');
+
+    g.append('path')
+      .datum(weekData)
+      .attr('fill', 'none')
+      .attr('stroke', '#6366f1')
+      .attr('stroke-width', 2.5)
+      .attr('d', lineWpm);
+
+    g.selectAll('.wpm-dot')
+      .data(weekData)
+      .enter()
+      .append('circle')
+      .attr('class', 'wpm-dot')
+      .attr('cx', d => xScale(d.week)! + xScale.bandwidth() / 2)
+      .attr('cy', d => yWpmScale(d.avgWpm))
+      .attr('r', 4)
+      .attr('fill', '#6366f1')
+      .attr('stroke', '#0f172a')
+      .attr('stroke-width', 2);
+
+    g.append('path')
+      .datum(weekData)
+      .attr('fill', 'none')
+      .attr('stroke', '#10b981')
+      .attr('stroke-width', 2)
+      .attr('stroke-dasharray', '6,4')
+      .attr('d', lineAcc);
+
+    g.selectAll('.acc-dot')
+      .data(weekData)
+      .enter()
+      .append('circle')
+      .attr('class', 'acc-dot')
+      .attr('cx', d => xScale(d.week)! + xScale.bandwidth() / 2)
+      .attr('cy', d => yAccScale(d.avgAcc))
+      .attr('r', 3.5)
+      .attr('fill', '#10b981')
+      .attr('stroke', '#0f172a')
+      .attr('stroke-width', 2);
+
+    const tooltip = d3.select('body').append('div')
+      .attr('class', 'evolution-tooltip')
+      .style('position', 'absolute')
+      .style('pointer-events', 'none')
+      .style('background', '#1e293b')
+      .style('border', '1px solid #334155')
+      .style('border-radius', '8px')
+      .style('padding', '8px 12px')
+      .style('font-size', '11px')
+      .style('font-family', 'monospace')
+      .style('color', '#e2e8f0')
+      .style('box-shadow', '0 4px 12px rgba(0,0,0,0.4)')
+      .style('opacity', 0)
+      .style('transition', 'opacity 0.15s')
+      .style('z-index', 1000);
+
+    const bisect = d3.bisector((d: typeof weekData[0]) => d.week).left;
+
+    svg.on('mousemove', (event) => {
+      const [mouseX] = d3.pointer(event, g.node());
+      // For band scale, find which band the mouse is over
+      const bandwidth = xScale.bandwidth();
+      const step = bandwidth / (1 - xScale.padding());
+      const idx = Math.floor(mouseX / step);
+      const domain = xScale.domain();
+      const x0 = domain[idx];
+      if (x0 === undefined) return;
+      const d = weekData.find(w => w.week === x0);
+      if (!d) return;
+
+      tooltip.style('opacity', 1)
+        .html(`<b>${d.week.replace('-W', ' Semana ')}</b><br/>PPM: ${d.avgWpm} (máx: ${d.maxWpm})<br/>Prec: ${d.avgAcc}%<br/>Sesiones: ${d.sessions}`)
+        .style('left', `${event.pageX + 12}px`)
+        .style('top', `${event.pageY - 40}px`);
+    })
+      .on('mouseleave', () => tooltip.style('opacity', 0));
+
+    return () => { tooltip.remove(); };
+  }, [weekData]);
+
+  return (
+    <div className="space-y-6">
+      {/* Header Motivacional */}
+      <div className="bg-gradient-to-r from-indigo-950/40 via-slate-900/50 to-emerald-950/40 border border-indigo-500/30 rounded-2xl p-6 relative overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(#6366f1_1px,transparent_1px)] opacity-[0.04] [background-size:16px_16px]" />
+        <div className="relative flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <Target className="w-5 h-5 text-indigo-400" />
+              <span className="text-xs font-bold text-indigo-400 uppercase tracking-widest font-mono">META ACTUAL</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span className="text-slate-300">🎯 TU META:</span>
+              <span className="text-white font-bold font-mono bg-indigo-500/20 px-2 py-0.5 rounded border border-indigo-500/30">{targetWpm} WPM</span>
+              <span className="text-slate-400">·</span>
+              <span className="text-white font-bold font-mono bg-emerald-500/20 px-2 py-0.5 rounded border border-emerald-500/30">{targetAccuracy}% prec</span>
+              <span className="text-slate-400">→</span>
+              <span className="text-indigo-300 font-bold font-mono">{netTarget} WPM netos</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-500 font-mono">Progreso velocidad:</span>
+              <div className="flex-1 max-w-xs h-2 bg-slate-700 rounded-full overflow-hidden">
+                <div className="h-full bg-gradient-to-r from-indigo-500 to-indigo-400 rounded-full transition-all duration-500" style={{ width: `${currentProgress}%` }} />
+              </div>
+              <span className="text-xs font-bold text-indigo-400 font-mono w-12 text-right">{currentProgress}%</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-500 font-mono">Progreso precisión:</span>
+              <div className="flex-1 max-w-xs h-2 bg-slate-700 rounded-full overflow-hidden">
+                <div className="h-full bg-gradient-to-r from-emerald-500 to-emerald-400 rounded-full transition-all duration-500" style={{ width: `${accuracyProgress}%` }} />
+              </div>
+              <span className="text-xs font-bold text-emerald-400 font-mono w-12 text-right">{accuracyProgress}%</span>
+            </div>
+          </div>
+          <div className="text-right md:text-right shrink-0">
+            <div className="text-3xl font-black text-white font-mono tracking-tight">{studentMaxWpm}</div>
+            <div className="text-xs text-slate-400 font-mono">WPM MÁX HISTÓRICO</div>
+            <div className="mt-2 text-lg font-bold text-amber-400 font-mono">{studentAvgAccuracy}%</div>
+            <div className="text-xs text-slate-400 font-mono">PRECISIÓN PROMEDIO</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Línea Temporal D3 */}
+      <div className="bg-slate-900/40 border border-slate-800 rounded-2xl p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-bold text-white flex items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-indigo-400" />
+            Evolución Semanal (últimas 12 semanas)
+          </h3>
+          <div className="flex items-center gap-4 text-[10px] font-mono">
+            <span className="flex items-center gap-1 text-indigo-400">
+              <span className="w-2 h-2 rounded-full bg-indigo-500" /> PPM Neto
+            </span>
+            <span className="flex items-center gap-1 text-emerald-400">
+              <span className="w-2 h-2 rounded-full bg-emerald-500" /> Precisión %
+            </span>
+          </div>
+        </div>
+        <div ref={containerRef} className="w-full">
+          <svg ref={svgRef} className="w-full" />
+        </div>
+        {weekData.length === 0 && (
+          <div className="text-center py-12 text-slate-500">
+            <Calendar className="w-12 h-12 mx-auto mb-3 opacity-50" />
+            <p>No hay datos suficientes aún. Completa ejercicios para ver tu evolución.</p>
+          </div>
+        )}
+      </div>
+
+      {/* Logros / Badges */}
+      <div className="bg-slate-900/40 border border-slate-800 rounded-2xl p-6">
+        <h3 className="text-sm font-bold text-white flex items-center gap-2 mb-4">
+          <Medal className="w-4 h-4 text-amber-400" />
+          Logros de Desempeño
+        </h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {achievements.map((a, i) => (
+            <div key={i} className={`p-4 rounded-xl border transition-all ${a.earned
+              ? 'bg-amber-500/10 border-amber-500/30'
+              : 'bg-slate-800/50 border-slate-700/50 opacity-70'
+            }`}>
+              <div className="text-2xl mb-1">{a.icon}</div>
+              <div className={`text-xs font-medium ${a.earned ? 'text-amber-300' : 'text-slate-400'}`}>
+                {a.label}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Tabla Sesiones Recientes */}
+      <div className="bg-slate-900/40 border border-slate-800 rounded-2xl p-6">
+        <h3 className="text-sm font-bold text-white flex items-center gap-2 mb-4">
+          <Calendar className="w-4 h-4 text-indigo-400" />
+          Sesiones Recientes (últimas 10)
+        </h3>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs font-mono">
+            <thead>
+              <tr className="border-b border-slate-800 text-slate-500">
+                <th className="text-left py-2 px-3">Fecha</th>
+                <th className="text-left py-2 px-3">Lección</th>
+                <th className="text-right py-2 px-3">PPM</th>
+                <th className="text-right py-2 px-3">Prec</th>
+                <th className="text-right py-2 px-3">Min</th>
+                <th className="text-right py-2 px-3">XP</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recentSessions.length > 0 ? (
+                recentSessions.map((s, i) => (
+                  <tr key={i} className="border-b border-slate-800/50 hover:bg-slate-800/30 transition-colors">
+                    <td className="py-2 px-3 text-slate-400">{s.date}</td>
+                    <td className="py-2 px-3 text-white truncate max-w-[180px]">{s.lesson}</td>
+                    <td className="py-2 px-3 text-right text-indigo-400 font-bold">{s.wpm}</td>
+                    <td className={`py-2 px-3 text-right font-bold ${s.acc >= 95 ? 'text-emerald-400' : s.acc >= 85 ? 'text-amber-400' : 'text-rose-400'}`}>{s.acc}%</td>
+                    <td className="py-2 px-3 text-right text-slate-400">{s.min}</td>
+                    <td className="py-2 px-3 text-right text-amber-400">+{s.xp}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={6} className="text-center py-8 text-slate-500">No hay sesiones registradas aún</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function getISOWeek(date: Date): number {
+  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil((((d.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
 }
